@@ -1,0 +1,201 @@
+<!-- index.html -->
+<!-- This is the main HTML file for the user interface. -->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>College Recommender</title>
+    <!-- We're using the Inter font to make the text look clean and modern. -->
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap">
+    <!-- Link to the separate CSS file -->
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div class="main-container">
+        <h1 class="main-heading">College Recommender</h1>
+        <form id="recommendationForm" class="form-container">
+            <div class="form-grid">
+                <!-- User input for their rank. -->
+                <div class="form-group">
+                    <label for="rank" class="form-label">Your Rank</label>
+                    <input type="number" id="rank" name="rank" placeholder="e.g., 5000" required class="form-input">
+                </div>
+                <!-- User selects their quota. -->
+                <div class="form-group">
+                    <label for="quota" class="form-label">Quota</label>
+                    <select id="quota" name="quota" required class="form-input">
+                        <option value="All India">All India</option>
+                        <option value="Home State">Home State</option>
+                    </select>
+                </div>
+                <!-- User selects their category. -->
+                <div class="form-group">
+                    <label for="category" class="form-label">Category</label>
+                    <select id="category" name="category" required class="form-input">
+                        <option value="Open">Open</option>
+                        <option value="OBC - A">OBC - A</option>
+                        <option value="OBC - B">OBC - B</option>
+                        <option value="SC">SC</option>
+                        <option value="ST">ST</option>
+                        <option value="EWS">EWS</option>
+                        <option value="Tuition Fee Waiver">Tuition Fee Waiver</option>
+                        <option value="PwD">PwD</option>
+                        <option value="OBC - B (PwD)">OBC - B (PwD)</option>
+                    </select>
+                </div>
+                <!-- This is the new dropdown for the preferred program. -->
+                <div class="form-group">
+                    <label for="program" class="form-label">Preferred Program</label>
+                    <select id="program" name="program" required class="form-input">
+                        <option value="">Loading programs...</option>
+                    </select>
+                </div>
+            </div>
+            <!-- This button submits the form. -->
+            <button type="submit" class="submit-button">
+                Get Recommendations
+            </button>
+        </form>
+        
+        <!-- This div will display the results. It's hidden by default. -->
+        <div id="results" class="results-container hidden">
+            <!-- Updated heading for recommendations -->
+            <h2 class="results-heading">Top Recommendations</h2>
+            <div id="results-content" class="results-content-container">
+                <!-- The recommended colleges will be injected here by JavaScript. -->
+                <!-- A loading indicator will be shown while we wait for the results. -->
+                <div id="loading" class="loading-message hidden">
+                    <p>Loading recommendations...</p>
+                </div>
+            </div>
+        </div>
+    </div>
+    <script>
+        // This script handles the frontend logic.
+        const form = document.getElementById('recommendationForm'); // Get the form element from the HTML.
+        const resultsDiv = document.getElementById('results'); // Get the results container.
+        const resultsContentDiv = document.getElementById('results-content'); // Get the inner div to hold the results.
+        const loadingDiv = document.getElementById('loading'); // Get the loading indicator.
+        const programSelect = document.getElementById('program'); // Get the new program select dropdown.
+
+        // This function fetches the list of unique programs from the backend.
+        const fetchPrograms = async () => {
+            try {
+                // We're making a request to a new backend endpoint.
+                const response = await fetch('http://127.0.0.1:5000/get_programs');
+                // The response is converted to a JSON object.
+                const programs = await response.json();
+                
+                // Clear the default option.
+                programSelect.innerHTML = '';
+                
+                // Add an empty option as a placeholder.
+                const emptyOption = document.createElement('option');
+                emptyOption.value = "";
+                emptyOption.textContent = "Select a Program";
+                emptyOption.disabled = true;
+                emptyOption.selected = true;
+                programSelect.appendChild(emptyOption);
+                
+                // Loop through the programs and add them as options to the dropdown.
+                programs.forEach(program => {
+                    const option = document.createElement('option'); // Create a new option element.
+                    option.value = program; // Set the value to the program name.
+                    option.textContent = program; // Set the display text to the program name.
+                    programSelect.appendChild(option); // Add the option to the dropdown.
+                });
+            } catch (error) {
+                console.error('Error fetching programs:', error); // Log any errors to the console.
+                programSelect.innerHTML = '<option value="">Error loading programs</p>';
+            }
+        };
+
+        // Call the function to fetch programs when the page is loaded.
+        document.addEventListener('DOMContentLoaded', fetchPrograms);
+
+        // When the form is submitted, this function runs.
+        form.addEventListener('submit', async (e) => {
+            e.preventDefault(); // Prevents the default form submission behavior (page reload).
+            
+            // Show loading message and hide previous results.
+            resultsContentDiv.innerHTML = '';
+            loadingDiv.classList.remove('hidden');
+            resultsDiv.classList.add('hidden');
+
+            const rank = document.getElementById('rank').value; // Get the user's rank from the input field.
+            const quota = document.getElementById('quota').value; // Get the user's quota.
+            const category = document.getElementById('category').value; // Get the user's category.
+            const program = document.getElementById('program').value; // Get the user's program from the dropdown.
+
+            try {
+                // We're making a request to our Python backend.
+                // The URL is hardcoded, but you can use a variable.
+                const response = await fetch('http://127.0.0.1:5000/recommend', {
+                    method: 'POST', // Use a POST request to send data securely.
+                    headers: {
+                        'Content-Type': 'application/json', // We're sending JSON data.
+                    },
+                    body: JSON.stringify({ // Convert the JavaScript object to a JSON string.
+                        rank,
+                        quota,
+                        category,
+                        program
+                    })
+                });
+
+                // The response is converted to a JSON object.
+                const data = await response.json();
+
+                // Hide the loading indicator once we have a response.
+                loadingDiv.classList.add('hidden');
+                resultsDiv.classList.remove('hidden');
+
+                if (Object.keys(data).length === 0) { // Check if no recommendations were found.
+                    resultsContentDiv.innerHTML = '<p class="no-results-message">No colleges found matching your criteria. Try different parameters.</p>';
+                    return;
+                }
+
+                // Loop through each counseling round.
+                for (const round in data) {
+                    const roundDiv = document.createElement('div'); // Create a new div for each round.
+                    roundDiv.className = 'round-container';
+                    
+                    const roundTitle = document.createElement('h3'); // Create a title for the round (e.g., Round 1).
+                    roundTitle.className = 'round-title';
+                    roundTitle.textContent = round;
+                    
+                    roundDiv.appendChild(roundTitle);
+                    
+                    // Create a grid layout to display two colleges side by side
+                    const gridContainer = document.createElement('div');
+                    gridContainer.className = 'recommendation-grid';
+
+                    // Loop through each college in the current round.
+                    data[round].forEach(college => {
+                        const collegeCard = document.createElement('div');
+                        collegeCard.className = 'college-card';
+                        collegeCard.innerHTML = `
+                            <p class="college-name">${college['Institute']}</p>
+                            <p class="college-detail">Program: ${college['Program']}</p>
+                            <p class="college-detail">Stream: ${college['Stream']}</p>
+                            <p class="college-detail">Opening Rank: ${college['Opening Rank']}</p>
+                            <p class="college-detail">Closing Rank: ${college['Closing Rank']}</p>
+                        `;
+                        gridContainer.appendChild(collegeCard);
+                    });
+                    
+                    roundDiv.appendChild(gridContainer); // Add the grid to the round div.
+                    resultsContentDiv.appendChild(roundDiv); // Add the round div to the main results container.
+                }
+
+            } catch (error) {
+                console.error('Error:', error); // Log any errors to the console.
+                loadingDiv.classList.add('hidden');
+                resultsDiv.classList.remove('hidden');
+                resultsContentDiv.innerHTML = '<p class="error-message">An error occurred. Please try again.</p>';
+            }
+        });
+    </script>
+</body>
+</html>
